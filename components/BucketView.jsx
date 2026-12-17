@@ -55,6 +55,7 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
     if (error) setMsg(error.message); else setItems(data || []);
   }, [bucket, path, q, type]);
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (ready) load(); }, [ready, load]);
 
   // Pesan sukses hilang sendiri setelah 4 detik
@@ -67,7 +68,9 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
   // Kata kunci kiriman dari pencarian di dashboard (#cari=...)
   useEffect(() => {
     const m = window.location.hash.match(/cari=([^&]*)/);
-    if (m) setQ(decodeURIComponent(m[1]));
+    if (!m) return;
+    const t = setTimeout(() => setQ(decodeURIComponent(m[1])), 0);
+    return () => clearTimeout(t);
   }, [bucket]);
 
   // Tutup preview dengan tombol Escape
@@ -86,7 +89,8 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
   async function openFile(it) {
     const ext = it.name.split('.').pop().toLowerCase();
     const url = publicUrl(it.storage_path);
-         if (ext === 'pdf') {
+
+    if (ext === 'pdf') {
       // Chrome Android tidak punya penampil PDF bawaan, pakai viewer online
       if (navigator.pdfViewerEnabled === false || /Android/i.test(navigator.userAgent)) {
         setPreview({
@@ -96,6 +100,12 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
         return;
       }
       setPreview({ name: it.name, kind: 'loading', item: it });
+      try {
+        const blob = await (await fetch(url)).blob();
+        setPreview({ name: it.name, kind: 'pdf', item: it, src: URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })) });
+      } catch {
+        setPreview(null); setMsg('Gagal memuat PDF. Coba tombol Unduh.');
+      }
     } else if (ext === 'jpg' || ext === 'jpeg') {
       setPreview({ name: it.name, kind: 'img', item: it, src: url });
     } else {
@@ -296,7 +306,7 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
       )}
       {searching && (
         <p className="crumbs">
-          Hasil pencarian{q.trim() && <> untuk "{q.trim()}"</>}{type !== 'all' && <> · jenis {type.toUpperCase()}</>}: {items.length} ditemukan
+          Hasil pencarian{q.trim() && <> untuk &quot;{q.trim()}&quot;</>}{type !== 'all' && <> · jenis {type.toUpperCase()}</>}: {items.length} ditemukan
         </p>
       )}
 
@@ -337,6 +347,7 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
                 <button className="btn small" onClick={closePreview}>Tutup</button>
               </div>
             </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             {preview.kind === 'loading' && <p className="empty">Memuat...</p>}
             {preview.kind === 'img' && <img className="modal-img" src={preview.src} alt={preview.name} />}
             {(preview.kind === 'pdf' || preview.kind === 'office') && (

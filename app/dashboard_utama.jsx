@@ -8,7 +8,7 @@ export default function DashboardUtama() {
   const [data, setData] = useState(null);
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
-  const [results, setResults] = useState(null); // null = tidak sedang mencari
+  const [results, setResults] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -19,10 +19,12 @@ export default function DashboardUtama() {
     })();
   }, []);
 
+  const active = q.trim() !== '' || type !== 'all';
+
   // Pencarian ke seluruh bucket (ditunda 300 ms supaya tidak query tiap ketikan)
   useEffect(() => {
     const term = q.trim();
-    if (!term && type === 'all') { setResults(null); return; }
+    if (!term && type === 'all') return;
     const t = setTimeout(async () => {
       let query = supabase.from('objects')
         .select('bucket,path,name,size,is_folder,created_at,storage_path');
@@ -69,17 +71,17 @@ export default function DashboardUtama() {
           <option value="xlsx">XLSX</option>
           <option value="jpg">JPG</option>
         </select>
-        {results !== null && <button className="btn" onClick={() => { setQ(''); setType('all'); }}>Hapus pencarian</button>}
+        {active && <button className="btn" onClick={() => { setQ(''); setType('all'); setResults(null); }}>Hapus pencarian</button>}
       </div>
 
-      {results !== null ? (
+      {active ? (
         <>
           <h3 className="dash-title">
-            Hasil pencarian{q.trim() && <> untuk "{q.trim()}"</>}{type !== 'all' && <> · {type.toUpperCase()}</>}: {results.length} ditemukan di semua bucket
+            Hasil pencarian{q.trim() && <> untuk &quot;{q.trim()}&quot;</>}{type !== 'all' && <> · {type.toUpperCase()}</>}: {results ? results.length : '...'} ditemukan di semua bucket
           </h3>
           <div className="list">
-            {results.length === 0 && <p className="empty">Tidak ada yang cocok dengan kata kunci atau filter.</p>}
-            {results.map((r, i) => (
+            {results && results.length === 0 && <p className="empty">Tidak ada yang cocok dengan kata kunci atau filter.</p>}
+            {(results || []).map((r, i) => (
               <div className="item" key={i}>
                 <Link className="name" href={`${hrefOf(r.bucket)}#cari=${encodeURIComponent(r.name)}`}>
                   {r.is_folder ? '📁' : '📄'} {r.name}
