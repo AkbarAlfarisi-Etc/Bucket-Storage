@@ -86,14 +86,16 @@ export default function BucketView({ bucket, defaultFolders = [] }) {
   async function openFile(it) {
     const ext = it.name.split('.').pop().toLowerCase();
     const url = publicUrl(it.storage_path);
-    if (ext === 'pdf') {
-      setPreview({ name: it.name, kind: 'loading', item: it });
-      try {
-        const blob = await (await fetch(url)).blob();
-        setPreview({ name: it.name, kind: 'pdf', item: it, src: URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })) });
-      } catch {
-        setPreview(null); setMsg('Gagal memuat PDF. Coba tombol Unduh.');
+         if (ext === 'pdf') {
+      // Chrome Android tidak punya penampil PDF bawaan, pakai viewer online
+      if (navigator.pdfViewerEnabled === false || /Android/i.test(navigator.userAgent)) {
+        setPreview({
+          name: it.name, kind: 'office', item: it,
+          src: `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`,
+        });
+        return;
       }
+      setPreview({ name: it.name, kind: 'loading', item: it });
     } else if (ext === 'jpg' || ext === 'jpeg') {
       setPreview({ name: it.name, kind: 'img', item: it, src: url });
     } else {
